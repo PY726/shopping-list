@@ -47,6 +47,8 @@ dialog::backdrop{background:#664548aa}
 #sw button{flex:0 0 78px;border-radius:10px;padding:5px;font-size:11px}
 #sw img{width:40px;height:40px;border-radius:50%;object-fit:cover}
 #sw [aria-pressed=true]{border:2px solid var(--ink);background:var(--bg)}
+#mode{position:fixed;right:14px;bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:5;background:var(--nude);font-weight:700;box-shadow:0 2px 10px #66454840}
+main{padding-bottom:84px}
 </style>
 </head>
 <body>
@@ -74,7 +76,7 @@ dialog::backdrop{background:#664548aa}
 <label class="wide">購買狀態<select id="fs"><option value="">全部狀態</option><option value="0">還沒買</option><option value="1">已買</option></select></label>
 </div>
 <div id="list"><p>清單載入中…</p></div>
-<p style="text-align:center;margin-top:24px"><button id="mode">✎ 管理商品</button></p>
+<button id="mode">✎ 管理商品</button>
 </main>
 <dialog id="box"></dialog>
 <script type="application/json" id="data">[]</script>
