@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SHOPPING LIST ♡ 購物清單</title>
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="購物清單 ♡">
 <meta name="claude:search" content="可分享給朋友的購物清單網站，清單主人可新增、刪除商品並上傳照片，大家可搜尋、依品牌或類別篩選。馬卡龍粉白色的手機版面。">
 <style>
 :root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#fae2e2;--card:#fffafa;--nude:#f4c4c8;--ink:#664548;--mute:#855f63;--line:#efcaca;color-scheme:light}
@@ -29,6 +31,22 @@ input[type=file]{border-radius:12px;width:100%}
 .li div{flex:1}
 small{color:var(--mute)}
 .done div,.done img{opacity:.5}
+.two>label{min-width:0;font-weight:700;font-size:13px}
+.two>label>*{display:block;width:100%;margin-top:4px;font-weight:400}
+#list{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.li{padding:8px;text-align:left;align-items:stretch;justify-content:flex-start;cursor:pointer}
+.li img,.ph,#big img,#big .ph{object-fit:contain;background:#fff}
+dialog{width:min(92vw,420px);max-height:90dvh;overflow:auto;border:0;border-radius:18px;padding:14px;background:var(--card);color:var(--ink)}
+dialog::backdrop{background:#664548aa}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:8px 0}
+.row h2{margin:0;font-size:18px}
+#big{display:grid;grid-template-columns:40px 1fr 40px;align-items:center;text-align:center}
+#big img,#big .ph{grid-column:2;width:100%;aspect-ratio:1}
+#big button{padding:6px;grid-row:1}
+#sw{display:flex;gap:8px;overflow-x:auto;margin:10px 0}
+#sw button{flex:0 0 78px;border-radius:10px;padding:5px;font-size:11px}
+#sw img{width:40px;height:40px;border-radius:50%;object-fit:cover}
+#sw [aria-pressed=true]{border:2px solid var(--ink);background:var(--bg)}
 </style>
 </head>
 <body>
@@ -39,23 +57,37 @@ small{color:var(--mute)}
 <input class="wide" id="name" required placeholder="商品名稱" aria-label="商品名稱">
 <input id="brand" placeholder="品牌" aria-label="品牌">
 <input id="cat" placeholder="類別" aria-label="類別">
-<label class="wide">從相簿選照片<input id="photo" type="file" accept="image/*"></label>
+<input class="wide" id="note" placeholder="備註（價格、店家、色號…）" aria-label="備註">
+<label class="wide">從相簿選照片（可一次選多個色號）<input id="photo" type="file" accept="image/*" multiple></label>
+<input class="wide" id="shade" placeholder="色號名稱，照片順序用逗號分開：01 粉色, 02 膚色" aria-label="色號名稱">
 <button class="wide main" id="go">加入清單</button>
+<button class="wide" type="reset" id="cancel" hidden>取消編輯</button>
 </form>
 </details>
-<button id="import" hidden>匯入這台裝置的舊清單</button>
+<button id="export" class="main" hidden>匯出新版 index.html</button>
 <p id="msg" role="status"></p>
 <div class="two">
-<input class="wide" id="q" type="search" placeholder="搜尋商品" aria-label="搜尋商品">
-<select id="fb" aria-label="品牌"></select><select id="fc" aria-label="類別"></select>
+<label class="wide">品牌<select id="fb"></select></label>
+<label>搜尋商品<input id="q" type="search" placeholder="例如：唇釉、蜜粉"></label>
+<label>商品分類<select id="fc"></select></label>
+<label class="wide">購買狀態<select id="fs"><option value="">全部狀態</option><option value="0">還沒買</option><option value="1">已買</option></select></label>
 </div>
 <div id="list"><p>清單載入中…</p></div>
+<p style="text-align:center;margin-top:24px"><button id="mode">✎ 管理商品</button></p>
 </main>
+<dialog id="box"></dialog>
+<script type="application/json" id="data">[]</script>
 <script>
+const SRC=document.documentElement.outerHTML;
 const $=id=>document.getElementById(id);
-let db=null,assets=null,items=[],old=[];
+const mine=location.hash==="#edit",KEY="shopping-list-draft";
+let items=JSON.parse($("data").textContent);
+if(mine)try{items=JSON.parse(localStorage.getItem(KEY))||items}catch(e){}
 const esc=t=>String(t??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const say=t=>$("msg").textContent=t;
+let editing=null,shown=[],cur=0,si=0;
+const shades=x=>x.shades?.length?x.shades:[{name:"",img:x.img}];
+const pic=(src,alt)=>src?`<img src="${esc(src)}" alt="${esc(alt)}">`:'<span class="ph">♡</span>';
 function options(id,all,k){
  const el=$(id),was=el.value,v=[...new Set(items.map(x=>x[k]).filter(Boolean))].sort();
  el.innerHTML=`<option value="">${all}</option>`+v.map(t=>`<option>${esc(t)}</option>`).join("");
@@ -63,61 +95,83 @@ function options(id,all,k){
 }
 function draw(){
  options("fb","全部品牌","brand");options("fc","全部類別","cat");
- const q=$("q").value.trim().toLowerCase(),mine=!!assets;
+ const q=$("q").value.trim().toLowerCase();
  $("sum").textContent=items.length?`已買 ${items.filter(x=>x.done).length} / ${items.length}`:"";
- $("list").innerHTML=items.filter(x=>(!$("fb").value||x.brand===$("fb").value)&&(!$("fc").value||x.cat===$("fc").value)&&`${x.name} ${x.brand} ${x.cat}`.toLowerCase().includes(q)).map(x=>`<div class="li ${x.done?"done":""}">${x.img?`<img src="/_blob/${esc(x.img)}" alt="${esc(x.name)}">`:'<span class="ph">♡</span>'}<div><b>${esc(x.name)}</b><br><small>${esc([x.brand,x.cat].filter(Boolean).join("／"))}</small></div>${mine?`<label><input type="checkbox" data-id="${esc(x.id)}" ${x.done?"checked":""}> 已買</label><button data-del="${esc(x.id)}">刪除</button>`:x.done?"<small>已買</small>":""}</div>`).join("")||`<p>${items.length?"找不到符合的商品，換個關鍵字試試。":"清單還沒有商品 ♡"}</p>`;
+ shown=items.map((x,n)=>[x,n]).filter(([x])=>(!$("fs").value||!!x.done===($("fs").value==="1"))&&(!$("fb").value||x.brand===$("fb").value)&&(!$("fc").value||x.cat===$("fc").value)&&`${x.name} ${x.brand} ${x.cat} ${x.note||""}`.toLowerCase().includes(q)).map(([,n])=>n);
+ $("list").innerHTML=shown.map(n=>{const x=items[n];return `<button class="li ${x.done?"done":""}" data-open="${n}">${pic(shades(x)[0].img,x.name)}<div><b>${esc(x.name)}</b><br><small>${esc([x.brand,x.cat].filter(Boolean).join(" · "))}${x.done?"（已買）":""}</small></div></button>`}).join("")||`<p>${items.length?"找不到符合的商品，換個關鍵字試試。":"清單還沒有商品 ♡"}</p>`;
 }
-async function upload(src){
- const im=await createImageBitmap(src),r=Math.min(1,800/Math.max(im.width,im.height)),c=document.createElement("canvas");
- c.width=im.width*r;c.height=im.height*r;c.getContext("2d").drawImage(im,0,0,c.width,c.height);
- const blob=await new Promise(ok=>c.toBlob(ok,"image/jpeg",.82));
- return (await assets.upload(blob)).id;
+function detail(){
+ const n=shown[cur],x=items[n],v=shades(x),s=v[si],many=v.length>1;
+ $("box").innerHTML=`<div class="row"><h2>${esc(x.name)}</h2><button data-close>關閉</button></div>
+<div id="big">${many?'<button data-s="-1" style="grid-column:1" aria-label="上一色">‹</button>':""}${pic(s.img,s.name||x.name)}${many?'<button data-s="1" style="grid-column:3" aria-label="下一色">›</button>':""}</div>
+<p style="text-align:center">${esc(s.name)}</p>
+${many?`<div id="sw">${v.map((c,i)=>`<button data-i="${i}" aria-pressed="${i===si}">${pic(c.img,"")}<br>${esc(c.name||i+1)}</button>`).join("")}</div>`:""}
+${x.note?`<p><small>${esc(x.note)}</small></p>`:""}
+${mine?`<div class="row"><label><input type="checkbox" ${x.done?"checked":""}> 已買</label><button data-edit>編輯</button><button data-del>刪除</button></div>`:""}
+<div class="row"><button data-p="-1">上一款</button><span>${cur+1} / ${shown.length}</span><button data-p="1">下一款</button></div>`;
 }
-const put=(id,d)=>db.doc("items/"+id).set(d);
-const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+function save(){
+ try{localStorage.setItem(KEY,JSON.stringify(items));return true}catch(e){say("手機暫存空間滿了，這次變更沒有存到。請先按匯出，或減少照片。");return false}
+}
+async function shrink(file){
+ const im=await createImageBitmap(file),r=Math.min(1,500/Math.max(im.width,im.height)),c=document.createElement("canvas");
+ c.width=im.width*r;c.height=im.height*r;const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);
+ return c.toDataURL("image/jpeg",.75);
+}
 $("f").onsubmit=async e=>{
- e.preventDefault();say("儲存中…");$("go").disabled=true;
+ e.preventDefault();say("");$("go").disabled=true;
  try{
-  const file=$("photo").files[0];
-  const d={name:$("name").value.trim(),brand:$("brand").value.trim(),cat:$("cat").value.trim(),done:false,img:file?await upload(file):""};
-  await put(newId(),d);$("f").reset();say("已加入 ♡");
- }catch(err){say("沒有存成功，請檢查網路後再按一次。"+(err.message||""))}
+  const old=editing,names=$("shade").value.split(/[,，]/).map(t=>t.trim());
+  const pics=[];for(const f of $("photo").files)pics.push({img:await shrink(f)});
+  const list=(pics.length?pics:old?shades(old):[]).map((c,i)=>({name:names[i]||"",img:c.img}));
+  const img=list[0]?.img||"";
+  const item={name:$("name").value.trim(),brand:$("brand").value.trim(),cat:$("cat").value.trim(),note:$("note").value.trim(),done:old?old.done:false,img:list.length>1?"":img,shades:list.length>1||names[0]?list:undefined};
+  if(!item.shades)item.img=img;
+  const n=items.indexOf(old);
+  if(n<0)items.push(item);else items[n]=item;
+  if(n>=0)editing=item;
+  if(save()){$("f").reset();say("已儲存 ♡ 記得匯出並上傳，朋友才看得到。")}
+  draw();
+ }catch(err){say("這張照片讀不到，請換一張。")}
  $("go").disabled=false;
 };
-$("list").onchange=async e=>{
- const x=items.find(i=>i.id===e.target.dataset.id);if(!x)return;
- const {id,...d}=x;
- try{await put(id,{...d,done:e.target.checked})}catch(err){say("沒有更新成功，請再試一次。");draw()}
+$("list").onclick=e=>{
+ const b=e.target.closest("[data-open]");if(!b)return;
+ cur=shown.indexOf(+b.dataset.open);si=0;detail();$("box").showModal();
 };
-$("list").onclick=async e=>{
- const b=e.target.closest("[data-del]");if(!b)return;
- if(b.textContent!=="確定刪除"){b.textContent="確定刪除";return}
- try{await db.doc("items/"+b.dataset.del).delete()}catch(err){say("沒有刪除成功，請再試一次。")}
-};
-$("import").onclick=async()=>{
- $("import").disabled=true;say("匯入中…");
- try{
-  for(const [n,x] of old.entries()){
-   let img="";
-   if(x.img)img=await upload(await(await new Promise(ok=>{const i=new Image();i.onload=()=>ok(i);i.src=x.img})));
-   await put("old"+n,{name:x.name,brand:x.brand||"",cat:x.cat||"",done:!!x.done,img});
-  }
-  localStorage.removeItem("jp-list");$("import").hidden=true;say("匯入完成 ♡");
- }catch(err){say("匯入中斷，請再按一次。");$("import").disabled=false}
-};
-["q","fb","fc"].forEach(id=>$(id).oninput=draw);
-(async()=>{
- const c=window.claude;
- if(c){db=await c.use("db");}
- if(!db){$("list").innerHTML="<p>看不到清單。請先登入 Claude 帳號，再重新打開這個連結。</p>";return}
- db.collection("items").onSnapshot(s=>{items=s.docs.map(d=>({...d.data(),id:d.id}));draw()},()=>say("清單讀取失敗，請重新整理。"));
- assets=await c.use("assets");
- if(assets){
-  $("add").hidden=false;draw();
-  try{old=JSON.parse(localStorage.getItem("jp-list"))||[]}catch(e){}
-  $("import").hidden=!old.length;
+$("box").onchange=e=>{const x=items[shown[cur]];x.done=e.target.checked;save();draw();cur=Math.max(0,shown.indexOf(items.indexOf(x)));if(shown.length&&shown.includes(items.indexOf(x)))detail();else $("box").close()};
+$("box").onclick=e=>{
+ const b=e.target.closest("button");if(!b)return;
+ const d=b.dataset,n=shown[cur],x=items[n];
+ if("close" in d){$("box").close();return}
+ if("p" in d){cur=(cur+ +d.p+shown.length)%shown.length;si=0}
+ else if("s" in d){const l=shades(x).length;si=(si+ +d.s+l)%l}
+ else if("i" in d)si=+d.i;
+ else if("edit" in d){
+  $("box").close();$("f").reset();editing=x;
+  for(const k of ["name","brand","cat","note"])$(k).value=x[k]||"";
+  $("shade").value=shades(x).map(c=>c.name).join(", ").replace(/^(, )+$/,"");
+  $("go").textContent="儲存修改";$("cancel").hidden=false;$("add").open=true;$("add").scrollIntoView();return;
+ }else if("del" in d){
+  if(b.textContent!=="確定刪除"){b.textContent="確定刪除";return}
+  if(x===editing)$("f").reset();
+  items.splice(n,1);save();$("box").close();draw();return;
  }
-})();
+ detail();
+};
+$("export").onclick=()=>{
+ const json=JSON.stringify(items).replace(/</g,"\\u003c");
+ const html="<!doctype html>\n"+SRC.replace(/(id="data">)[\s\S]*?(<\/script>)/,(m,a,b)=>a+json+b);
+ const a=document.createElement("a");
+ a.href=URL.createObjectURL(new Blob([html],{type:"text/html"}));a.download="index.html";a.click();
+};
+$("f").onreset=()=>{editing=null;$("go").textContent="加入清單";$("cancel").hidden=true};
+["q","fs","fb","fc"].forEach(id=>$(id).oninput=draw);
+if(mine){$("add").hidden=false;$("export").hidden=false}
+$("mode").textContent=mine?"完成管理":"✎ 管理商品";
+$("mode").onclick=()=>{location.hash=mine?"":"edit"};
+window.onhashchange=()=>location.reload();
+draw();
 </script>
 </body>
 </html>
