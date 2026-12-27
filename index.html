@@ -66,7 +66,7 @@ dialog::backdrop{background:#664548aa}
 </details>
 <button id="export" class="main" hidden>匯出新版 index.html</button>
 <p id="msg" role="status"></p>
-<div class="two">
+<div class="two" id="filters">
 <label class="wide">品牌<select id="fb"></select></label>
 <label>搜尋商品<input id="q" type="search" placeholder="例如：唇釉、蜜粉"></label>
 <label>商品分類<select id="fc"></select></label>
@@ -172,6 +172,7 @@ if(mine){$("add").hidden=false;$("export").hidden=false}
 $("mode").textContent=mine?"完成管理":"✎ 管理商品";
 $("mode").onclick=()=>{location.hash=mine?"":"edit"};
 if(unsent)say("這支手機有還沒上傳的變更，按「匯出」並上傳到 GitHub，朋友才看得到。");
+$("filters").hidden=mine;
 window.onhashchange=()=>location.reload();
 draw();
 </script>
