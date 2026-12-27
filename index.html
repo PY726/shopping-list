@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SHOPPING LIST ♡ 購物清單</title>
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="購物清單 ♡">
+<meta name="claude:search" content="可分享給朋友的購物清單網站，清單主人可新增、刪除商品並上傳照片，大家可搜尋、依品牌或類別篩選。馬卡龍粉白色的手機版面。">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#fae2e2;--card:#fffafa;--nude:#f4c4c8;--ink:#664548;--mute:#855f63;--line:#efcaca;color-scheme:light}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,"Noto Sans TC",sans-serif}
+header{text-align:center;background:var(--nude);padding:26px 12px;border-radius:0 0 50% 50%/0 0 22px 22px}
+h1{margin:0;font:600 24px/1.3 "Didot",Georgia,serif;letter-spacing:.08em}
+header p{margin:4px 0 0}
+main{max-width:720px;margin:auto;padding:14px}
+input,select,button,summary{font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:9px 14px;min-width:0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.wide{grid-column:1/-1}
+summary,.main{background:var(--nude);font-weight:700;cursor:pointer}
+summary{display:block;text-align:center;margin-bottom:10px}
+form{margin-bottom:12px}
+input[type=file]{border-radius:12px;width:100%}
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-top:14px}
+#list>p{grid-column:1/-1;text-align:center}
+.li{display:flex;flex-direction:column;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:8px;overflow-wrap:anywhere}
+.li img,.ph{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px}
+.ph{display:grid;place-items:center;background:var(--bg);color:var(--nude);font-size:34px}
+.li div{flex:1}
+small{color:var(--mute)}
+.done div,.done img{opacity:.5}
+</style>
+</head>
+<body>
+<header><h1>SHOPPING LIST ♡</h1><p>購物清單 <span id="sum"></span></p></header>
+<main>
+<details id="add" hidden><summary>♡ 新增商品</summary>
+<form id="f" class="two">
+<input class="wide" id="name" required placeholder="商品名稱" aria-label="商品名稱">
+<input id="brand" placeholder="品牌" aria-label="品牌">
+<input id="cat" placeholder="類別" aria-label="類別">
+<label class="wide">從相簿選照片<input id="photo" type="file" accept="image/*"></label>
+<button class="wide main" id="go">加入清單</button>
+</form>
+</details>
+<button id="export" class="main" hidden>匯出新版 index.html</button>
+<p id="msg" role="status"></p>
+<div class="two">
+<input class="wide" id="q" type="search" placeholder="搜尋商品" aria-label="搜尋商品">
+<select id="fb" aria-label="品牌"></select><select id="fc" aria-label="類別"></select>
+</div>
+<div id="list"><p>清單載入中…</p></div>
+</main>
+<script type="application/json" id="data">[]</script>
+<script>
+const SRC=document.documentElement.outerHTML;
+const $=id=>document.getElementById(id);
+const mine=location.hash==="#edit",KEY="shopping-list-draft";
+let items=JSON.parse($("data").textContent);
+if(mine)try{items=JSON.parse(localStorage.getItem(KEY))||items}catch(e){}
+const esc=t=>String(t??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const say=t=>$("msg").textContent=t;
+function options(id,all,k){
+ const el=$(id),was=el.value,v=[...new Set(items.map(x=>x[k]).filter(Boolean))].sort();
+ el.innerHTML=`<option value="">${all}</option>`+v.map(t=>`<option>${esc(t)}</option>`).join("");
+ el.value=v.includes(was)?was:"";
+}
+function draw(){
+ options("fb","全部品牌","brand");options("fc","全部類別","cat");
+ const q=$("q").value.trim().toLowerCase();
+ $("sum").textContent=items.length?`已買 ${items.filter(x=>x.done).length} / ${items.length}`:"";
+ $("list").innerHTML=items.map((x,n)=>[x,n]).filter(([x])=>(!$("fb").value||x.brand===$("fb").value)&&(!$("fc").value||x.cat===$("fc").value)&&`${x.name} ${x.brand} ${x.cat}`.toLowerCase().includes(q)).map(([x,n])=>`<div class="li ${x.done?"done":""}">${x.img?`<img src="${esc(x.img)}" alt="${esc(x.name)}">`:'<span class="ph">♡</span>'}<div><b>${esc(x.name)}</b><br><small>${esc([x.brand,x.cat].filter(Boolean).join("／"))}</small></div>${mine?`<label><input type="checkbox" data-n="${n}" ${x.done?"checked":""}> 已買</label><button data-del="${n}">刪除</button>`:x.done?"<small>已買</small>":""}</div>`).join("")||`<p>${items.length?"找不到符合的商品，換個關鍵字試試。":"清單還沒有商品 ♡"}</p>`;
+}
+function save(){
+ try{localStorage.setItem(KEY,JSON.stringify(items));return true}catch(e){say("手機暫存空間滿了，這次變更沒有存到。請先按匯出，或減少照片。");return false}
+}
+async function shrink(file){
+ const im=await createImageBitmap(file),r=Math.min(1,500/Math.max(im.width,im.height)),c=document.createElement("canvas");
+ c.width=im.width*r;c.height=im.height*r;c.getContext("2d").drawImage(im,0,0,c.width,c.height);
+ return c.toDataURL("image/jpeg",.75);
+}
+$("f").onsubmit=async e=>{
+ e.preventDefault();say("");$("go").disabled=true;
+ try{
+  const file=$("photo").files[0];
+  items.push({name:$("name").value.trim(),brand:$("brand").value.trim(),cat:$("cat").value.trim(),done:false,img:file?await shrink(file):""});
+  if(save()){$("f").reset();say("已加入 ♡ 記得匯出並上傳，朋友才看得到。")}
+  draw();
+ }catch(err){say("這張照片讀不到，請換一張。")}
+ $("go").disabled=false;
+};
+$("list").onchange=e=>{items[e.target.dataset.n].done=e.target.checked;save();draw()};
+$("list").onclick=e=>{
+ const b=e.target.closest("[data-del]");if(!b)return;
+ if(b.textContent!=="確定刪除"){b.textContent="確定刪除";return}
+ items.splice(+b.dataset.del,1);save();draw();
+};
+$("export").onclick=()=>{
+ const json=JSON.stringify(items).replace(/</g,"\\u003c");
+ const html="<!doctype html>\n"+SRC.replace(/(id="data">)[\s\S]*?(<\/script>)/,(m,a,b)=>a+json+b);
+ const a=document.createElement("a");
+ a.href=URL.createObjectURL(new Blob([html],{type:"text/html"}));a.download="index.html";a.click();
+};
+["q","fb","fc"].forEach(id=>$(id).oninput=draw);
+if(mine){$("add").hidden=false;$("export").hidden=false}
+window.onhashchange=()=>location.reload();
+draw();
+</script>
+</body>
+</html>
