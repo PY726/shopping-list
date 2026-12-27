@@ -82,7 +82,8 @@ const SRC=document.documentElement.outerHTML;
 const $=id=>document.getElementById(id);
 const mine=location.hash==="#edit",KEY="shopping-list-draft";
 let items=JSON.parse($("data").textContent);
-if(mine)try{items=JSON.parse(localStorage.getItem(KEY))||items}catch(e){}
+const PUB=$("data").textContent;let unsent=false;
+try{const d=localStorage.getItem(KEY),b=localStorage.getItem(KEY+"-base");if(d&&(mine||b===null||b===PUB)){unsent=JSON.stringify(JSON.parse(d))!==JSON.stringify(items);items=JSON.parse(d)}}catch(e){}
 const esc=t=>String(t??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const say=t=>$("msg").textContent=t;
 let editing=null,shown=[],cur=0,si=0;
@@ -111,7 +112,7 @@ ${mine?`<div class="row"><label><input type="checkbox" ${x.done?"checked":""}> �
 <div class="row"><button data-p="-1">上一款</button><span>${cur+1} / ${shown.length}</span><button data-p="1">下一款</button></div>`;
 }
 function save(){
- try{localStorage.setItem(KEY,JSON.stringify(items));return true}catch(e){say("手機暫存空間滿了，這次變更沒有存到。請先按匯出，或減少照片。");return false}
+ try{localStorage.setItem(KEY,JSON.stringify(items));localStorage.setItem(KEY+"-base",PUB);return true}catch(e){say("手機暫存空間滿了，這次變更沒有存到。請先按匯出，或減少照片。");return false}
 }
 async function shrink(file){
  const im=await createImageBitmap(file),r=Math.min(1,500/Math.max(im.width,im.height)),c=document.createElement("canvas");
@@ -170,6 +171,7 @@ $("f").onreset=()=>{editing=null;$("go").textContent="加入清單";$("cancel").
 if(mine){$("add").hidden=false;$("export").hidden=false}
 $("mode").textContent=mine?"完成管理":"✎ 管理商品";
 $("mode").onclick=()=>{location.hash=mine?"":"edit"};
+if(unsent)say("這支手機有還沒上傳的變更，按「匯出」並上傳到 GitHub，朋友才看得到。");
 window.onhashchange=()=>location.reload();
 draw();
 </script>
