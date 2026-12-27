@@ -57,7 +57,8 @@ dialog::backdrop{background:#664548aa}
 <input class="wide" id="name" required placeholder="商品名稱" aria-label="商品名稱">
 <input id="brand" placeholder="品牌" aria-label="品牌">
 <input id="cat" placeholder="類別" aria-label="類別">
-<input class="wide" id="note" placeholder="備註（價格、店家、色號…）" aria-label="備註">
+<input class="wide" id="where" placeholder="哪裡可以買（例如：唐吉訶德、松本清）" aria-label="哪裡可以買">
+<input class="wide" id="note" placeholder="備註（價格、色號…）" aria-label="備註">
 <label class="wide">從相簿選照片（可一次選多個色號）<input id="photo" type="file" accept="image/*" multiple></label>
 <input class="wide" id="shade" placeholder="色號名稱，照片順序用逗號分開：01 粉色, 02 膚色" aria-label="色號名稱">
 <button class="wide main" id="go">加入清單</button>
@@ -98,7 +99,7 @@ function draw(){
  options("fb","全部品牌","brand");options("fc","全部類別","cat");
  const q=$("q").value.trim().toLowerCase();
  $("sum").textContent=items.length?`已買 ${items.filter(x=>x.done).length} / ${items.length}`:"";
- shown=items.map((x,n)=>[x,n]).filter(([x])=>(!$("fs").value||!!x.done===($("fs").value==="1"))&&(!$("fb").value||x.brand===$("fb").value)&&(!$("fc").value||x.cat===$("fc").value)&&`${x.name} ${x.brand} ${x.cat} ${x.note||""}`.toLowerCase().includes(q)).map(([,n])=>n);
+ shown=items.map((x,n)=>[x,n]).filter(([x])=>(!$("fs").value||!!x.done===($("fs").value==="1"))&&(!$("fb").value||x.brand===$("fb").value)&&(!$("fc").value||x.cat===$("fc").value)&&`${x.name} ${x.brand} ${x.cat} ${x.note||""} ${x.where||""}`.toLowerCase().includes(q)).map(([,n])=>n);
  $("list").innerHTML=shown.map(n=>{const x=items[n];return `<button class="li ${x.done?"done":""}" data-open="${n}">${pic(shades(x)[0].img,x.name)}<div><b>${esc(x.name)}</b><br><small>${esc([x.brand,x.cat].filter(Boolean).join(" · "))}${x.done?"（已買）":""}</small></div></button>`}).join("")||`<p>${items.length?"找不到符合的商品，換個關鍵字試試。":"清單還沒有商品 ♡"}</p>`;
 }
 function detail(){
@@ -107,6 +108,7 @@ function detail(){
 <div id="big">${many?'<button data-s="-1" style="grid-column:1" aria-label="上一色">‹</button>':""}${pic(s.img,s.name||x.name)}${many?'<button data-s="1" style="grid-column:3" aria-label="下一色">›</button>':""}</div>
 <p style="text-align:center">${esc(s.name)}</p>
 ${many?`<div id="sw">${v.map((c,i)=>`<button data-i="${i}" aria-pressed="${i===si}">${pic(c.img,"")}<br>${esc(c.name||i+1)}</button>`).join("")}</div>`:""}
+${x.where?`<p>📍 哪裡買：${esc(x.where)}</p>`:""}
 ${x.note?`<p><small>${esc(x.note)}</small></p>`:""}
 ${mine?`<div class="row"><label><input type="checkbox" ${x.done?"checked":""}> 已買</label><button data-edit>編輯</button><button data-del>刪除</button></div>`:""}
 <div class="row"><button data-p="-1">上一款</button><span>${cur+1} / ${shown.length}</span><button data-p="1">下一款</button></div>`;
@@ -126,7 +128,7 @@ $("f").onsubmit=async e=>{
   const pics=[];for(const f of $("photo").files)pics.push({img:await shrink(f)});
   const list=(pics.length?pics:old?shades(old):[]).map((c,i)=>({name:names[i]||"",img:c.img}));
   const img=list[0]?.img||"";
-  const item={name:$("name").value.trim(),brand:$("brand").value.trim(),cat:$("cat").value.trim(),note:$("note").value.trim(),done:old?old.done:false,img:list.length>1?"":img,shades:list.length>1||names[0]?list:undefined};
+  const item={name:$("name").value.trim(),brand:$("brand").value.trim(),cat:$("cat").value.trim(),note:$("note").value.trim(),where:$("where").value.trim(),done:old?old.done:false,img:list.length>1?"":img,shades:list.length>1||names[0]?list:undefined};
   if(!item.shades)item.img=img;
   const n=items.indexOf(old);
   if(n<0)items.push(item);else items[n]=item;
@@ -150,7 +152,7 @@ $("box").onclick=e=>{
  else if("i" in d)si=+d.i;
  else if("edit" in d){
   $("box").close();$("f").reset();editing=x;
-  for(const k of ["name","brand","cat","note"])$(k).value=x[k]||"";
+  for(const k of ["name","brand","cat","note","where"])$(k).value=x[k]||"";
   $("shade").value=shades(x).map(c=>c.name).join(", ").replace(/^(, )+$/,"");
   $("go").textContent="儲存修改";$("cancel").hidden=false;$("add").open=true;$("add").scrollIntoView();return;
  }else if("del" in d){
