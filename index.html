@@ -49,6 +49,13 @@ dialog::backdrop{background:#664548aa}
 #sw [aria-pressed=true]{border:2px solid var(--ink);background:var(--bg)}
 #mode{position:fixed;right:14px;bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:5;background:var(--nude);font-weight:700;box-shadow:0 2px 10px #66454840}
 main{padding-bottom:84px}
+dialog [data-p]{background:var(--nude);font-weight:700}
+dialog button:disabled{opacity:.35}
+.cell{display:flex;flex-direction:column;gap:6px;min-width:0}
+.cell .li{flex:1}
+.mv{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.mv button{background:var(--nude)}
+.mv button:disabled{opacity:.35}
 </style>
 </head>
 <body>
@@ -102,7 +109,7 @@ function draw(){
  const q=$("q").value.trim().toLowerCase();
  $("sum").textContent=items.length?`已買 ${items.filter(x=>x.done).length} / ${items.length}`:"";
  shown=items.map((x,n)=>[x,n]).filter(([x])=>(!$("fs").value||!!x.done===($("fs").value==="1"))&&(!$("fb").value||x.brand===$("fb").value)&&(!$("fc").value||x.cat===$("fc").value)&&`${x.name} ${x.brand} ${x.cat} ${x.note||""} ${x.where||""}`.toLowerCase().includes(q)).map(([,n])=>n);
- $("list").innerHTML=shown.map(n=>{const x=items[n];return `<button class="li ${x.done?"done":""}" data-open="${n}">${pic(shades(x)[0].img,x.name)}<div><b>${esc(x.name)}</b><br><small>${esc([x.brand,x.cat].filter(Boolean).join(" · "))}${x.done?"（已買）":""}</small></div></button>`}).join("")||`<p>${items.length?"找不到符合的商品，換個關鍵字試試。":"清單還沒有商品 ♡"}</p>`;
+ $("list").innerHTML=shown.map((n,i)=>{const x=items[n],card=`<button class="li ${x.done?"done":""}" data-open="${n}">${pic(shades(x)[0].img,x.name)}<div><b>${esc(x.name)}</b><br><small>${esc([x.brand,x.cat].filter(Boolean).join(" · "))}${x.done?"（已買）":""}</small></div></button>`;return mine?`<div class="cell">${card}<div class="mv"><button data-mv="-1" data-at="${i}" aria-label="往前移" ${i?"":"disabled"}>⬅</button><button data-mv="1" data-at="${i}" aria-label="往後移" ${i<shown.length-1?"":"disabled"}>➡</button><button data-ed="${n}">編輯</button><button data-rm="${n}">刪除</button></div></div>`:card}).join("")||`<p>${items.length?"找不到符合的商品，換個關鍵字試試。":"清單還沒有商品 ♡"}</p>`;
 }
 function detail(){
  const n=shown[cur],x=items[n],v=shades(x),s=v[si],many=v.length>1;
@@ -113,6 +120,7 @@ ${many?`<div id="sw">${v.map((c,i)=>`<button data-i="${i}" aria-pressed="${i===s
 ${x.where?`<p>📍 哪裡買：${esc(x.where)}</p>`:""}
 ${x.note?`<p><small>${esc(x.note)}</small></p>`:""}
 ${mine?`<div class="row"><label><input type="checkbox" ${x.done?"checked":""}> 已買</label><button data-edit>編輯</button><button data-del>刪除</button></div>`:""}
+${mine?`<div class="row"><button data-m="-1" ${cur?"":"disabled"}>⬅ 往前移</button><button data-m="1" ${cur<shown.length-1?"":"disabled"}>往後移 ➡</button></div>`:""}
 <div class="row"><button data-p="-1">上一款</button><span>${cur+1} / ${shown.length}</span><button data-p="1">下一款</button></div>`;
 }
 function save(){
@@ -140,7 +148,25 @@ $("f").onsubmit=async e=>{
  }catch(err){say("這張照片讀不到，請換一張。")}
  $("go").disabled=false;
 };
+function edit(x){
+  $("f").reset();editing=x;
+  for(const k of ["name","brand","cat","note","where"])$(k).value=x[k]||"";
+  $("shade").value=shades(x).map(c=>c.name).join(", ").replace(/^(, )+$/,"");
+  $("go").textContent="儲存修改";$("cancel").hidden=false;$("add").open=true;$("add").scrollIntoView();
+}
 $("list").onclick=e=>{
+ const ed=e.target.closest("[data-ed]"),rm=e.target.closest("[data-rm]");
+ if(ed){edit(items[ed.dataset.ed]);return}
+ if(rm){
+  if(rm.textContent!=="確定刪除"){rm.textContent="確定刪除";return}
+  if(items[rm.dataset.rm]===editing)$("f").reset();
+  items.splice(+rm.dataset.rm,1);save();draw();return;
+ }
+ const m=e.target.closest("[data-mv]");
+ if(m){
+  const a=shown[+m.dataset.at],t=shown[+m.dataset.at+ +m.dataset.mv];if(t===undefined)return;
+  [items[a],items[t]]=[items[t],items[a]];save();draw();return;
+ }
  const b=e.target.closest("[data-open]");if(!b)return;
  cur=shown.indexOf(+b.dataset.open);si=0;detail();$("box").showModal();
 };
@@ -150,13 +176,14 @@ $("box").onclick=e=>{
  const d=b.dataset,n=shown[cur],x=items[n];
  if("close" in d){$("box").close();return}
  if("p" in d){cur=(cur+ +d.p+shown.length)%shown.length;si=0}
+ else if("m" in d){
+  const to=shown[cur+ +d.m];if(to===undefined)return;
+  [items[n],items[to]]=[items[to],items[n]];save();draw();cur=shown.indexOf(to);
+ }
  else if("s" in d){const l=shades(x).length;si=(si+ +d.s+l)%l}
  else if("i" in d)si=+d.i;
  else if("edit" in d){
-  $("box").close();$("f").reset();editing=x;
-  for(const k of ["name","brand","cat","note","where"])$(k).value=x[k]||"";
-  $("shade").value=shades(x).map(c=>c.name).join(", ").replace(/^(, )+$/,"");
-  $("go").textContent="儲存修改";$("cancel").hidden=false;$("add").open=true;$("add").scrollIntoView();return;
+  $("box").close();edit(x);return;
  }else if("del" in d){
   if(b.textContent!=="確定刪除"){b.textContent="確定刪除";return}
   if(x===editing)$("f").reset();
