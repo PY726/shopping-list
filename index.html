@@ -98,7 +98,7 @@ const $=id=>document.getElementById(id);
 const mine=location.hash==="#edit",KEY="shopping-list-draft";
 let items=JSON.parse($("data").textContent);
 const PUB=$("data").textContent;let unsent=false;
-try{const d=localStorage.getItem(KEY),b=localStorage.getItem(KEY+"-base");if(d&&(mine||b===null||b===PUB)){unsent=JSON.stringify(JSON.parse(d))!==JSON.stringify(items);items=JSON.parse(d)}}catch(e){}
+try{const d=localStorage.getItem(KEY);if(d){unsent=JSON.stringify(JSON.parse(d))!==JSON.stringify(items);items=JSON.parse(d)}}catch(e){}
 const esc=t=>String(t??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const say=t=>$("msg").textContent=t;
 let editing=null,shown=[],cur=0,si=0;
